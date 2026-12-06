@@ -1,0 +1,17 @@
+# Migration log: Java 8 to Java 21 (Boot 2.7.18 to Boot 4.1.3)
+
+Each row is one difference from the Java 8 repo. Type is `REQUIRED` or `MODERNIZE`.
+
+| Ticket | File | Symptom | Cause | Fix | Type |
+|---|---|---|---|---|---|
+| CR-1 | pom.xml | No build error: the Java 8 pom builds on JDK 21 with Boot 2.7.18. The repo must run on Boot 4.1.3. | The migration target is Boot 4.1.3 (AGENTS.md). Boot 2.7 is out of support. | Parent `spring-boot-starter-parent` 2.7.18 to 4.1.3. | REQUIRED |
+| CR-1 | pom.xml | Build target was `1.8`. | Boot 4.1 needs Java 17 or later. | `java.version` 1.8 to 21. | REQUIRED |
+| CR-1 | pom.xml | Log line `Testcontainers version: 1.21.4` from the Testcontainers BOM pin. | Testcontainers 2.0 is the target. Boot 4.1 manages its version. | Removed the Testcontainers BOM import and the `testcontainers.version` property. Boot 4.1 manages 2.0.5. | REQUIRED |
+| CR-1 | pom.xml | With `flyway-core` only: `BadSqlGrammarException: bad SQL grammar [SELECT version FROM flyway_schema_history WHERE version = '1']`. Flyway did not run. | Boot 4 auto-configures Flyway only from the Flyway starter. | `flyway-core` replaced by `spring-boot-starter-flyway`. | REQUIRED |
+| CR-1 | pom.xml | With the starter only: `Unsupported Database: PostgreSQL 16.16`. | Flyway 12 puts PostgreSQL support in its own module. | Added `org.flywaydb:flyway-database-postgresql`. | REQUIRED |
+| CR-1 | pom.xml | Without it: `package org.springframework.boot.webmvc.test.autoconfigure does not exist` (test compile). | Boot 4 moved MockMvc test support to the webmvc test module. | Added `spring-boot-starter-webmvc-test` (test scope). | REQUIRED |
+| CR-1 | pom.xml | With the old artifact: `'dependencies.dependency.version' for org.testcontainers:postgresql:jar is missing`. | Testcontainers 2 renamed the PostgreSQL module. Boot 4.1 manages only the new name. | `org.testcontainers:postgresql` replaced by `org.testcontainers:testcontainers-postgresql` (test scope). | REQUIRED |
+| CR-1 | src/test/java/com/birdnest/market/common/PostgresTestBase.java | `type org.testcontainers.postgresql.PostgreSQLContainer does not take parameters` and `cannot use '<>' with non-generic class`. | The Testcontainers 2 class is not generic. | `PostgreSQLContainer<?>` and `<>` removed. Import is `org.testcontainers.postgresql.PostgreSQLContainer`. | REQUIRED |
+| CR-1 | src/test/java/com/birdnest/market/common/PostgresTestBase.java | With the old import: `package org.springframework.boot.test.autoconfigure.web.servlet does not exist` (test compile). | Boot 4 moved `AutoConfigureMockMvc` to `org.springframework.boot.webmvc.test.autoconfigure`. | Import changed to the new package. Imports sorted for Checkstyle (`CustomImportOrder`). | REQUIRED |
+| CR-1 | config/jvm/prod.options | `Unrecognized VM option 'PrintGCDateStamps'`, then `Could not create the Java Virtual Machine.` | JDK 9 and later use unified logging for GC logs. The Java 8 GC log flags are not valid. | Six Java 8 GC log flags (`-Xloggc` and five `-XX` GC log flags) replaced by `-Xlog:gc*:file=logs/gc.log:time,uptime:filecount=5,filesize=10m`. | REQUIRED |
+| CR-1 | scripts/run.sh | The old message tells the user to set a JDK 8 folder. With JDK 8 the jar does not start: `UnsupportedClassVersionError ... class file version 61.0 ... only recognizes class file versions up to 52.0`. | The message named the Java 8 JDK, which cannot run Boot 4.1. | Message names a JDK 21 folder, for example `$HOME/.jdks/jdk-21.0.13.1+2`. | REQUIRED |

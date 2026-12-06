@@ -1,0 +1,11 @@
+# JVM options for the prod profile. Budget: 8 GB machine, see SDS CR-1 Decision 15.
+-Xms2g
+-Xmx2g
+-XX:MaxMetaspaceSize=384m
+-XX:+UseG1GC
+-XX:MaxGCPauseMillis=200
+-XX:+HeapDumpOnOutOfMemoryError
+-XX:HeapDumpPath=logs
+-XX:+ExitOnOutOfMemoryError
+-Xlog:gc*:file=logs/gc.log:time,uptime:filecount=5,filesize=10m
+-Dfile.encoding=UTF-8
