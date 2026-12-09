@@ -133,10 +133,94 @@ mvn -q test
 - Checkstyle runs in the `validate` phase of each build. A style problem stops the build. The
   rules are in `config/checkstyle/checkstyle.xml`.
 - The compiler runs with `-Xlint:all -Werror`. A compiler warning stops the build.
+- JaCoCo writes a coverage report after each `mvn -q test`: open `target/site/jacoco/index.html`. It is a report only. It does not stop the build.
 - The test JVM prints `WARNING: A Java agent has been loaded dynamically (byte-buddy-agent ...)`.
   Mockito loads this agent on JDK 21. The warning does not stop the tests.
 
-## 6. Troubleshooting
+## 6. Configuration
+
+Each setting has an environment variable or a property. `dev` has a default for each secret. `prod`
+has none for `JWT_SECRET`, so the app does not start without it.
+
+| Setting | Variable or property | `dev` default | `prod` |
+| --- | --- | --- | --- |
+| JWT signing key (HS256, 32 bytes or more) | `JWT_SECRET` | A fixed dev key | Required |
+| First admin phone | `ADMIN_SEED_PHONE` | `+84900000001` | Optional. Set it with the password to create the first admin. |
+| First admin password | `ADMIN_SEED_PASSWORD` | `Admin#12345` | Optional. Set it with the phone. |
+| Access token life | `app.jwt.access-ttl` | `PT1H` (1 hour) | Same |
+| Refresh token life | `app.jwt.refresh-ttl` | `P7D` (7 days) | Same |
+| Reset code life | `app.reset-code.ttl` | `PT10M` | Same |
+| Reset code wrong tries | `app.reset-code.max-attempts` | `5` | Same |
+| BCrypt strength | `app.security.bcrypt-strength` | `10` | Same |
+
+- The seed runs at start. It creates the admin only when no `ADMIN` user exists.
+- In `dev`, the reset code is written to the app log (`Reset code for <phone> is <code>`). In
+  `prod`, no SMS provider exists yet, so forgot password does not send a code.
+- Never use the dev key or the dev admin password on a server.
+
+## 7. Accounts and login (CR-2)
+
+Log in as the dev admin: `POST /api/auth/login` with `{"phone":"+84900000001","password":"Admin#12345"}`.
+The response has an `accessToken` and a `refreshToken`. Send the access token as
+`Authorization: Bearer <accessToken>`.
+
+| Endpoint | Who | Purpose |
+| --- | --- | --- |
+| `POST /api/accounts/register` | Anyone | Create a `USER` account. Phone `0xxxxxxxxx` or `+84xxxxxxxxx`, stored as `+84...`. Password 8 to 72 characters. |
+| `GET /api/accounts/me`, `PUT /api/accounts/me` | Logged in | Read or change the own profile. |
+| `PUT /api/accounts/me/password` | Logged in | Change the own password. All refresh tokens are revoked. |
+| `POST /api/seller-requests` | Logged in | Ask to become a seller. |
+| `POST /api/auth/login` | Anyone | Get an access token and a refresh token. |
+| `POST /api/auth/refresh` | Anyone | Get a new access token with a refresh token. |
+| `POST /api/auth/logout` | Logged in | Revoke the given refresh token. |
+| `POST /api/auth/forgot-password` | Anyone | Send a reset code. Always returns 204. |
+| `POST /api/auth/reset-password` | Anyone | Set a new password with the code. All refresh tokens are revoked. |
+| `POST /api/admin/users/{id}/lock`, `/unlock` | `ADMIN` | Lock or unlock an account. |
+| `PUT /api/admin/users/{id}/role` | `ADMIN` | Change a role. |
+| `POST /api/admin/users/{id}/seller/revoke` | `ADMIN` | Remove the seller flag. |
+| `POST /api/admin/seller-requests/{id}/approve`, `/reject` | `ADMIN` | Decide a seller request. |
+| `GET /actuator/health` | Anyone | Health check. |
+
+Known limits in this version:
+
+- An access token stays valid until it expires (at most 1 hour), also after a password reset,
+  a lock, or a role change. A refresh token stops at once.
+- There is no limit on login or forgot password tries, and no phone check at register.
+  Both are in the plan as later work.
+
+Errors have the form `{"code":"...","message":"...","details":[...]}`. The codes are in the enum
+`ErrorCode` (`common` package):
+
+| Group | Codes |
+| --- | --- |
+| `COM` common | `COM-001` validation, `COM-002` malformed request, `COM-003` server error |
+| `AUTH` login | `AUTH-001` not logged in, `AUTH-002` role not allowed, `AUTH-003` wrong phone or password, `AUTH-004` account locked, `AUTH-005` bad refresh token, `AUTH-006` bad reset code |
+| `ACC` account | `ACC-001` phone taken, `ACC-002` old password wrong, `ACC-003` user not found, `ACC-004` cannot change self |
+| `SEL` seller | `SEL-001` request pending, `SEL-002` already seller, `SEL-003` request not found, `SEL-004` request not pending, `SEL-005` not a seller |
+
+## 7a. Differences from the Java 8 repo (CR-2)
+
+The Java 21 code is the Java 8 code with the smallest change that builds and runs on Boot 4.1.3.
+Each change has a row in [migration-log.md](migration-log.md) (68 rows for CR-2, all `REQUIRED`).
+The behavior, the endpoints, the error codes, and the database are the same. These are the
+changes:
+
+| Area | Java 8 (Boot 2.7) | Java 21 (Boot 4.1) | Rows |
+| --- | --- | --- | --- |
+| Validation and servlet | `javax.validation`, `javax.servlet` | `jakarta.validation`, `jakarta.servlet` | 20 |
+| Persistence | `javax.persistence` | `jakarta.persistence` | 4 |
+| JSON | `com.fasterxml.jackson.databind` | `tools.jackson.databind` (Jackson 3). `@JsonInclude` stays in `com.fasterxml.jackson.annotation`. | 11 |
+| JSON text | `JsonNode.asText()` | `JsonNode.asString()` (Jackson 3 deprecates `asText()`, and `-Werror` stops the build) | 11 |
+| Security chain | `authorizeRequests()`, `antMatchers()` | Lambda DSL: `authorizeHttpRequests(...)`, `requestMatchers(...)` | 1 |
+| Method security | `@EnableGlobalMethodSecurity` | `@EnableMethodSecurity` | 1 |
+| Build | The four CR-2 starters | The same four starters. Boot 4.1.3 manages the versions. | 1 |
+| Style | Checkstyle `CustomImportOrder` | The new imports sort in another place. The import blocks are sorted again. | the rest |
+
+What did not change: the JWT code (Spring Security Nimbus), the Flyway file `V2__accounts.sql`,
+BCrypt, the error code list, the smoke tests in `smoke/CR-2/`, and the performance test in
+`perf/CR-2/`. The same smoke collections pass on both apps.
+
+## 8. Troubleshooting
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |

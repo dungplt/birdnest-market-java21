@@ -1,0 +1,128 @@
+package com.birdnest.market.account.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.Instant;
+
+/** A user account. Maps table {@code app_user}. */
+@Entity
+@Table(name = "app_user")
+public class AppUser {
+
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
+
+  @Column(name = "phone")
+  private String phone;
+
+  @Column(name = "password_hash")
+  private String passwordHash;
+
+  @Column(name = "full_name")
+  private String fullName;
+
+  @Column(name = "default_address")
+  private String defaultAddress;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "role")
+  private Role role;
+
+  @Column(name = "seller")
+  private boolean seller;
+
+  @Column(name = "locked")
+  private boolean locked;
+
+  @Column(name = "created_at")
+  private Instant createdAt;
+
+  @Column(name = "updated_at")
+  private Instant updatedAt;
+
+  /** Creates an empty entity for JPA. */
+  public AppUser() {}
+
+  public Long getId() {
+    return id;
+  }
+
+  public String getPhone() {
+    return phone;
+  }
+
+  public void setPhone(String phone) {
+    this.phone = phone;
+  }
+
+  public String getPasswordHash() {
+    return passwordHash;
+  }
+
+  public void setPasswordHash(String passwordHash) {
+    this.passwordHash = passwordHash;
+  }
+
+  public String getFullName() {
+    return fullName;
+  }
+
+  public void setFullName(String fullName) {
+    this.fullName = fullName;
+  }
+
+  public String getDefaultAddress() {
+    return defaultAddress;
+  }
+
+  public void setDefaultAddress(String defaultAddress) {
+    this.defaultAddress = defaultAddress;
+  }
+
+  public Role getRole() {
+    return role;
+  }
+
+  public void setRole(Role role) {
+    this.role = role;
+  }
+
+  public boolean isSeller() {
+    return seller;
+  }
+
+  public void setSeller(boolean seller) {
+    this.seller = seller;
+  }
+
+  public boolean isLocked() {
+    return locked;
+  }
+
+  public void setLocked(boolean locked) {
+    this.locked = locked;
+  }
+
+  public Instant getCreatedAt() {
+    return createdAt;
+  }
+
+  public void setCreatedAt(Instant createdAt) {
+    this.createdAt = createdAt;
+  }
+
+  public Instant getUpdatedAt() {
+    return updatedAt;
+  }
+
+  public void setUpdatedAt(Instant updatedAt) {
+    this.updatedAt = updatedAt;
+  }
+}
